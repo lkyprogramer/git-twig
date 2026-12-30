@@ -8,6 +8,8 @@ mod donor;
 #[cfg(unix)]
 mod file_bytes;
 mod index;
+#[cfg(target_os = "macos")]
+mod java;
 mod native;
 mod objects;
 mod registry;
@@ -50,6 +52,15 @@ pub fn run(cwd: &Path, args: &[OsString]) -> Result<i32> {
         git_args[0] = "add".into();
     }
     let args = &git_args;
+    #[cfg(target_os = "macos")]
+    let java = java::Checkout::discover(cwd, args);
+    #[cfg(target_os = "macos")]
+    if let Some(code) = java
+        .as_ref()
+        .and_then(|checkout| checkout.create(cwd, args))
+    {
+        return Ok(code);
+    }
     let mut staging = staging::Staging::default();
     let result = run_request(cwd, args, &mut staging);
     // A deferred signal stops creation before registration or fallback, so nothing refers
@@ -60,6 +71,10 @@ pub fn run(cwd: &Path, args: &[OsString]) -> Result<i32> {
     }
     if matches!(result, Ok(0)) {
         staging.cleanup("command succeeded");
+        #[cfg(target_os = "macos")]
+        if let Some(checkout) = java {
+            checkout.notify(cwd);
+        }
     }
     result
 }
@@ -185,21 +200,23 @@ struct Prepared {
     policy: checkout::Policy,
 }
 
+const GIT_OVERRIDES: [&str; 7] = [
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_COMMON_DIR",
+    "GIT_ATTR_SOURCE",
+    "GIT_REPLACE_REF_BASE",
+];
+
 fn prepare(cwd: &Path, request: &AddRequest, staging: &mut staging::Staging) -> Result<Prepared> {
     let started = std::time::Instant::now();
     ensure!(
         cfg!(any(target_os = "macos", target_os = "linux", windows)),
         "native CoW is supported only on macOS, Linux and Windows"
     );
-    for key in [
-        "GIT_DIR",
-        "GIT_WORK_TREE",
-        "GIT_INDEX_FILE",
-        "GIT_OBJECT_DIRECTORY",
-        "GIT_COMMON_DIR",
-        "GIT_ATTR_SOURCE",
-        "GIT_REPLACE_REF_BASE",
-    ] {
+    for key in GIT_OVERRIDES {
         ensure!(
             env::var_os(key).is_none(),
             "environment override {key} requires stock Git"

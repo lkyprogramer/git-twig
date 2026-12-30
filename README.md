@@ -61,6 +61,28 @@ For coding agents, `git twig skill` prints a skill to give your agent. It tells
 the agent to pick the right checkout, branch and location, to create worktrees
 with Twig, and to ask before cleaning up.
 
+## Java index handoff on macOS
+
+Run the usual `git twig new -b feat/x ../feat-x HEAD` at the registered
+main checkout. When the local Codex Java LSP runtime is installed and
+the repository tracks Java sources, Twig uses the runtime's checkout
+adapter directly. No shell wrapper or Git hook is needed. Direct inheritance
+requires a runtime supporting the `twig-v1` registration handshake. Older
+runtimes with notification support can still prewarm after checkout.
+
+With a verified snapshot, the same Git tree, a supported checkout policy,
+umask 022 and an eligible APFS destination, the owner can share its
+snapshot before the first query. A missing owner or a refusal before
+registration leaves creation to Twig. After ordinary checkout Twig sends
+a best-effort background notification for recognized destinations.
+The owner may still need to verify files or prepare the index on demand.
+Twig does not retry an uncertain registration or notify for `--no-checkout`.
+
+Set `JAVA_LSP_WORKTREE_INHERIT=0` to keep ordinary checkout with notification,
+or `JAVA_LSP_WORKTREE_PREWARM=0` to disable both paths. Other platforms
+and repositories outside the local Java project registry retain their
+usual checkout behavior.
+
 ## How much it saves
 
 <!-- twig-bench:start -->

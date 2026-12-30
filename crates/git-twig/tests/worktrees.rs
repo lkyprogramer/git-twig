@@ -1679,3 +1679,7 @@ fn replaced_directory_symlink_is_rewritten_without_traversing_it() -> Result<()>
     assert_eq!(fs::read(f.root.join("outside/file"))?, b"committed");
     clean(&f.destination())
 }
+
+#[cfg(target_os = "macos")]
+#[path = "cases/java_worktree.rs"]
+mod java_worktree;
