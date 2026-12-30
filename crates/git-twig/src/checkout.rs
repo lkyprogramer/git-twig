@@ -61,6 +61,7 @@ pub struct Checkout<'a> {
     git_dir: PathBuf,
     data: &'a Path,
     index: &'a Path,
+    template: bool,
 }
 
 impl<'a> Checkout<'a> {
@@ -71,11 +72,25 @@ impl<'a> Checkout<'a> {
             git_dir,
             data,
             index,
+            template: false,
         })
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn for_template(root: &Path, data: &'a Path, index: &'a Path) -> Result<Self> {
+        let mut checkout = Self::new(root, data, index)?;
+        checkout.template = true;
+        Ok(checkout)
     }
 
     fn command(&self) -> Command {
         let mut command = git(self.data);
+        if self.template {
+            command
+                .env("GIT_NO_REPLACE_OBJECTS", "1")
+                .env("GIT_NO_LAZY_FETCH", "1")
+                .args(["-c", "core.hooksPath=/dev/null"]);
+        }
         // Staging paths are longer than the worktree's. Windows Git refuses
         // MAX_PATH or more unless told otherwise; windows::ensure_paths_fit
         // keeps the final paths within it.
@@ -208,7 +223,17 @@ impl<'a> Checkout<'a> {
         Ok(())
     }
 
-    fn write_paths(&self, paths: &[&Path]) -> Result<()> {
+    // Only an empty template with a complete private index may use --all.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn write_full_template(&self) -> Result<()> {
+        checked(
+            self.command()
+                .args(["-c", "checkout.workers=4", "checkout-index", "--all"]),
+        )?;
+        Ok(())
+    }
+
+    pub(crate) fn write_paths(&self, paths: &[&Path]) -> Result<()> {
         if !paths.is_empty() {
             with_input(
                 self.command()
@@ -469,6 +494,11 @@ pub struct Policy {
 }
 
 impl Policy {
+    #[cfg(target_os = "macos")]
+    pub(crate) fn raw_template(&self) -> bool {
+        self.native_symlinks && self.attributes.is_empty()
+    }
+
     pub fn ensure_same(&self, other: &Self) -> Result<()> {
         ensure!(
             self.config == other.config && self.attributes == other.attributes,

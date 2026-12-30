@@ -19,6 +19,8 @@ mod sharing;
 mod signals;
 mod snapshot;
 mod staging;
+#[cfg(target_os = "macos")]
+mod template;
 mod tree;
 #[cfg(windows)]
 mod windows;
@@ -35,6 +37,12 @@ use tree::{Entry, Kind};
 
 /// Execute supported creation requests natively; delegate everything else to Git.
 pub fn run(cwd: &Path, args: &[OsString]) -> Result<i32> {
+    #[cfg(target_os = "macos")]
+    if let Some(command) = args.first().and_then(|v| v.to_str())
+        && matches!(command, "template-v1" | "verify-template-v1")
+    {
+        return template::run(command, &args[1..]);
+    }
     if args.first().is_some_and(|arg| arg == "adopt") {
         return adopt::run(cwd, &args[1..]);
     }

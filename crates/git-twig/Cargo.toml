@@ -22,3 +22,9 @@ windows-sys.workspace = true
 
 [target.'cfg(windows)'.dev-dependencies]
 windows-sys = { workspace = true, features = ["Win32_Security", "Win32_System_Memory"] }
+
+[target.'cfg(target_os = "macos")'.dependencies.sha1]
+version = "0.11"
+
+[target.'cfg(target_os = "macos")'.dependencies.sha2]
+version = "0.11"

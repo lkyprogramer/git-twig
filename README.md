@@ -221,3 +221,21 @@ contract](docs/rfds/RFD0001-verified-cow-worktrees.md), the
 [changelog](CHANGELOG.md) and [release operations](docs/releases.md).
 
 [MIT](LICENSE)
+
+## Commit-tree templates on macOS
+
+A registered Java repository can use the paired Java MCP owner with
+`git twig new -b feature/demo ../demo HEAD`. The owner asks this same Twig
+build to stage the Git tree in its private session. Twig reads committed
+objects through an independent index, checks raw blob IDs, and makes an
+APFS clone. Neither staged edits nor working files are template inputs.
+For full templates of at least 512 entries Git uses up to four checkout workers.
+The owner can retain the last manifest pin across restarts.
+On a hit, Twig checks metadata and directory membership without rereading
+file contents. Changing trees reuses unchanged regular files. The owner
+checks the receipt against its index and starts watching the published root.
+
+The internal `template-v1` and `verify-template-v1` operations use no Java
+project metadata. Other projects keep the regular Twig creation path by
+default. Unsupported checkouts use the existing creator before registration.
+A missing index match does not discard an otherwise valid checkout.
